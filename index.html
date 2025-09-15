@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MySafe UAE Sales Performance — Sales Dashboard (Firebase + Auth)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#C9A64B">
+
+  <style>
+    :root{
+      --bg:#FAFBFF;
+      --card:rgba(255,255,255,.96);
+      --text:#0F172A; --muted:#6B7280;
+      --border:#EAECEF; --borderDeep:#D5DAE4;
+      --gold:#C9A64B; --goldLight:#F3D36B; --goldDark:#B08B2E;
+      --green:#16A34A; --blue:#2563EB; --red:#DC2626;
+      --shadow:0 14px 50px rgba(31,36,48,.14),0 4px 10px rgba(31,36,48,.08);
+      --shadowCard:0 18px 60px rgba(31,36,48,.18),0 6px 14px rgba(31,36,48,.10);
+      --radius:22px; --pad:22px; --gap:12px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:"Poppins",system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    .wrap{max-width:1280px;margin:18px auto;padding:0 14px}
+
+    /* Header layout */
+    header.app{
+      display:grid;
+      grid-template-columns:1fr 1fr 1fr;
+      grid-template-areas:
+        "brand brand brand"
+        "left  .     actions";
+      align-items:center;
+      gap:12px;
+      row-gap:12px;
+      margin-bottom:8px;
+    }
+    .leftControls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;grid-area:left}
+    .brand{display:flex;flex-direction:column;align-items:center;justify-content:center;grid-area:brand}
+    .brand h1{margin:0;font-weight:800;letter-spacing:.2px;font-size:clamp(24px,3vw,40px);text-align:center}
+    .gold-underline{width:110px;height:4px;border-radius:999px;background:var(--gold);margin-top:6px}
+
+    /* Button group on the right */
+    .actions{
+      grid-area:actions;
+      display:flex; gap:10px; align-items:center; justify-content:flex-end;
+      background:rgba(255,255,255,.9);
+      padding:10px 12px; border:1px solid var(--border);
+      border-radius:9999px; box-shadow:var(--shadow);
+      flex-wrap:wrap; justify-self:end; width:max-content;
+    }
+
+    /* Responsive header reflow */
+    @media (max-width:1024px){
+      header.app{grid-template-columns:1fr; grid-template-areas:
+        "brand"
+        "left"
+        "actions";}
+      .brand{order:-1}
+      .leftControls{justify-content:center}
+      .actions{justify-content:center; justify-self:center}
+    }
+
+    /* Chips and Buttons */
+    .chip{font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--text);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+    .chip .dim{color:var(--muted)}
+
+    .btn{
+      border:0; color:#171717; cursor:pointer;
+      padding:12px 18px; min-height:44px; line-height:1; font-weight:800;
+      border-radius:9999px;
+      transition:transform .08s ease, filter .12s ease, box-shadow .12s ease;
+      user-select:none;
+      background:linear-gradient(180deg, var(--goldLight) 0%, var(--gold) 55%, var(--goldDark) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.65),
+        0 8px 18px rgba(201,166,75,.35),
+        0 2px 6px rgba(0,0,0,.08);
+    }
+    .btn:hover{filter:brightness(1.05)}
+    .btn:active{transform:translateY(1px);box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.55),
+      0 6px 14px rgba(201,166,75,.32),
+      0 2px 4px rgba(0,0,0,.08)}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn.icon{padding:10px 14px; min-width:44px; display:inline-flex; align-items:center; justify-content:center}
+
+    .datePick{border:1px solid var(--borderDeep); background:#fff; color:#0F172A; border-radius:12px; padding:10px 12px; font:inherit; min-height:40px;}
+
+    .btn:focus-visible,.datePick:focus-visible,select:focus-visible,input[type="number"]:focus-visible{outline:3px solid rgba(201,166,75,.6); outline-offset:2px; box-shadow:0 0 0 3px rgba(201,166,75,.25)}
+
+    .row-title{margin:10px 2px 6px;font-weight:800;color:#374151;display:flex;align-items:center;gap:10px}
+    .row-title .dot{width:8px;height:8px;border-radius:50%;background:var(--gold)}
+    .grid{display:grid;gap:var(--gap);grid-template-columns:repeat(4,minmax(0,1fr))}
+    @media (max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:560px){.grid{grid-template-columns:1fr}}
+
+    .card{padding:var(--pad);border-radius:var(--radius);background:var(--card);border:1px solid var(--borderDeep);box-shadow:var(--shadowCard);display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center}
+    .card:hover{transform:translateY(-2px);transition:transform .12s}
+    .label{font-size:18px;font-weight:700;color:#374151}
+    .value{font-weight:800;font-size:clamp(44px,5vw,72px);line-height:1}
+    .sub{font-size:13px;color:#4B5563}
+
+    .kpi-green{background:linear-gradient(180deg, rgba(22,163,74,.50), rgba(255,255,255,.96) 50%)}
+    .kpi-blue {background:linear-gradient(180deg, rgba(37,99,235,.50), rgba(255,255,255,.96) 50%)}
+    .kpi-red  {background:linear-gradient(180deg, rgba(220,38,38,.50), rgba(255,255,255,.96) 50%)}
+    .kpi-gold {background:linear-gradient(180deg, rgba(201,166,75,.50), rgba(255,255,255,.96) 50%)}
+    .kpi-green .value{color:var(--green)} .kpi-blue .value{color:var(--blue)} .kpi-red .value{color:var(--red)} .kpi-gold .value{color:var(--gold)}
+
+    .donut-wrap{position:relative;display:flex;align-items:center;justify-content:center;height:190px}
+    .donut-center{position:absolute;display:flex;align-items:center;justify-content:center;inset:0;font-weight:800;font-size:clamp(22px,2.6vw,30px);background:linear-gradient(180deg, var(--goldLight) 0%, var(--gold) 55%, var(--goldDark) 100%);-webkit-background-clip:text;color:transparent;text-shadow:0 1px 6px rgba(201,166,75,.35)}
+    #donut{filter:drop-shadow(0 6px 12px rgba(0,0,0,.10))}
+
+    /* Modal (overlay + lock scroll) */
+    .modal{position:fixed;inset:0;display:none;background:rgba(0,0,0,.35);align-items:center;justify-content:center;padding:18px;z-index:1000}
+    .modal.open{display:flex}
+    body.modal-open{overflow:hidden}
+    .dialog{width:min(560px,96vw);max-height:92vh;display:flex;flex-direction:column;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+    .dialog header{padding:14px 16px;border-bottom:1px solid var(--border)}
+    .dialog .body{padding:16px;overflow:auto}
+    .dialog .grid{grid-template-columns:1fr 1fr}
+    .dialog .footer{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+    label{font-size:12px;color:var(--muted);display:block;margin:6px 0}
+    input[type="number"],input[type="date"],select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:#fff;font:inherit}
+    input:disabled{background:#F3F4F6; color:#9CA3AF; cursor:not-allowed}
+
+    /* Toast */
+    .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:1100}
+    .toast.show{opacity:1}
+
+    @media (max-width:360px){.chip{gap:6px}.btn.icon{min-width:38px;padding:8px 12px}.datePick{min-width:140px}#donut{width:180px;height:180px}}
+    @media (max-width:420px){.chip{white-space:normal;flex-wrap:wrap}}
+
+    .card.accent-green .value{color:var(--green)}
+    .card.accent-red .value{color:var(--red)}
+    .card.accent-gold .value{background:linear-gradient(180deg, var(--goldLight) 0%, var(--gold) 55%, var(--goldDark) 100%);-webkit-background-clip:text;color:transparent;text-shadow:0 1px 6px rgba(201,166,75,.35)}
+    #mAmt, #mAmtTarget{font-size:clamp(36px,4.5vw,60px)}
+
+    @media (max-width: 480px){
+      .wrap{padding:0 10px}
+      .brand h1{font-size:clamp(22px,6.5vw,30px)}
+      .actions{padding:8px 10px;gap:8px}
+      .btn{padding:10px 14px;min-height:38px}
+      .btn.icon{min-width:36px;padding:8px 10px}
+      .chip{border:none;background:transparent;padding:0;border-radius:0;box-shadow:none}
+      .datePick{max-width:60vw;min-width:150px}
+      .grid{gap:10px}
+      .card{padding:16px;border-radius:16px}
+      .value{font-size:clamp(32px,9vw,56px)}
+      .leftControls .chip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+      .leftControls #dayPicker{width:52vw;flex:0 1 52vw;min-width:150px}
+      .leftControls #resetToday{flex:1 0 100%;margin-top:6px}
+      .leftControls .dim{margin-right:4px}
+    }
+
+    /* Auth helpers */
+    #authStatus{position:fixed;bottom:12px;right:12px;background:#fff;border:1px solid var(--border);padding:6px 10px;border-radius:999px;box-shadow:var(--shadowCard);font-size:12px;z-index:1200}
+    #signOutBtn{position:fixed;top:12px;right:12px;z-index:1200}
+  </style>
+</head>
+<body>
+  <!-- Auth Modal -->
+  <div class="modal" id="authModal" aria-hidden="true">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <header><strong id="authTitle">Sign in to continue</strong></header>
+      <div class="body">
+        <label>Email</label>
+        <input id="authEmail" type="email" autocomplete="username" />
+        <label>Password</label>
+        <input id="authPass" type="password" autocomplete="current-password" />
+      </div>
+      <div class="footer">
+        <button class="btn" id="authSubmit">Sign In</button>
+      </div>
+    </div>
+  </div>
+  <button class="btn" id="signOutBtn" style="display:none">Sign Out</button>
+  <div id="authStatus">Checking auth…</div>
+
+  <div class="wrap" id="appRoot">
+    <header class="app">
+      <div class="leftControls">
+        <span class="chip">
+          <span class="dim">Day</span> •
+          <button class="btn icon" id="prevDay" title="Previous day">◀</button>
+          <input id="dayPicker" class="datePick" type="date" aria-label="Pick a day">
+          <button class="btn icon" id="nextDay" title="Next day">▶</button>
+          <button class="btn" id="resetToday">Reset</button>
+        </span>
+      </div>
+
+      <div class="brand">
+        <h1>MySafe UAE Sales Performance</h1>
+        <div class="gold-underline"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="undoBtn" title="Undo last entry">Undo Last</button>
+        <button class="btn" id="openKpi">Set KPIs</button>
+        <button class="btn" id="openEntry">Add Entry</button>
+      </div>
+    </header>
+
+    <div class="row-title"><span class="dot"></span> Today</div>
+    <section class="grid" aria-label="Today KPIs">
+      <article class="card kpi-green"><div class="label">New Sales</div><div class="value" id="tNew">0</div></article>
+      <article class="card kpi-blue"><div class="label">Renewals</div><div class="value" id="tRen">0</div></article>
+      <article class="card kpi-red"><div class="label">Cancellations</div><div class="value" id="tCan">0</div></article>
+      <article class="card kpi-gold"><div class="label">Net Sales</div><div class="value" id="tNet">0</div><div class="sub">New − Cancellations</div></article>
+    </section>
+
+    <div class="row-title"><span class="dot"></span> This Month</div>
+    <section class="grid" aria-label="Month KPIs">
+      <article class="card" id="progressCard">
+        <div class="label">Net Sales — This Month</div>
+        <div class="donut-wrap">
+          <canvas id="donut" width="200" height="200"></canvas>
+          <div class="donut-center" id="donutLabel">0 / 48</div>
+        </div>
+        <div class="sub" id="achieveSub">Achieved 0% of target</div>
+      </article>
+      <article class="card accent-gold">
+        <div class="label">Top Performing Branch</div>
+        <div class="value" style="font-size:clamp(26px,3vw,36px)" id="topBranch">—</div>
+        <div class="sub" id="topBranchMeta" style="font-size:18px;font-weight:800;">AED 0 • Net 0</div>
+      </article>
+      <article class="card"><div class="label">Renewals</div><div class="value" id="mRen">0</div></article>
+      <article class="card"><div class="label">Cancellations</div><div class="value" id="mCan">0</div></article>
+    </section>
+
+    <div class="row-title"><span class="dot"></span> It’s All About Numbers</div>
+    <section class="grid" aria-label="Numbers">
+      <article class="card accent-green"><div class="label">Target Reached (AED)</div><div class="value" id="mAmt">0</div></article>
+      <article class="card accent-red"><div class="label">Target (AED)</div><div class="value" id="mAmtTarget">0</div></article>
+      <article class="card accent-gold"><div class="label">Top Seller</div>
+        <div class="value" style="font-size:clamp(22px,2.6vw,30px)" id="popSize">—</div>
+        <div class="sub" id="popSizeMeta">0 sales • 0%</div>
+      </article>
+      <article class="card accent-red"><div class="label">Most Cancellations</div><div class="value" style="font-size:clamp(22px,2.6vw,30px)" id="worstBranch">—</div><div class="sub" id="worstBranchMeta">Cancels 0</div></article>
+    </section>
+  </div>
+
+  <!-- Add Entry Modal -->
+  <div class="modal" id="entryModal" aria-hidden="true">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="entryTitle">
+      <header><strong id="entryTitle">Add Entry</strong></header>
+      <div class="body">
+        <div class="grid">
+          <div>
+            <label>Date</label>
+            <input id="enDate" type="date">
+          </div>
+          <div>
+            <label>Type</label>
+            <select id="enType">
+              <option value="new">New Sale</option>
+              <option value="ren">Renewal</option>
+              <option value="can">Cancellation</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label>Amount (AED)</label>
+            <input id="enAmt" type="number" min="0" step="1" inputmode="numeric">
+          </div>
+          <div>
+            <label>Branch</label>
+            <select id="enBranch">
+              <option>Cluster M</option>
+              <option>Platinum Tower</option>
+              <option>Kempinski The Palm</option>
+              <option>Manzil Downtown</option>
+              <option>Grand Hyatt</option>
+              <option>DAFZ</option>
+            </select>
+          </div>
+          <div>
+            <label>Box Size</label>
+            <select id="enSize">
+              <option value="45mm">45mm</option>
+              <option value="70mm">70mm</option>
+              <option value="120mm">120mm</option>
+              <option value="170mm">170mm</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="footer">
+        <button class="btn" id="closeEntry">Close</button>
+        <button class="btn" id="saveEntry">Save Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI Modal -->
+  <div class="modal" id="kpiModal" aria-hidden="true">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="kpiTitle">
+      <header><strong id="kpiTitle">Set KPIs for <span id="kpiMonthLbl">—</span></strong></header>
+      <div class="body">
+        <div class="grid">
+          <div>
+            <label>Target (Count)</label>
+            <input id="kpiTarget" type="number" min="1" step="1">
+          </div>
+          <div>
+            <label>Target Amount (AED)</label>
+            <input id="kpiAmount" type="number" min="0" step="1">
+          </div>
+        </div>
+      </div>
+      <div class="footer">
+        <button class="btn" id="closeKpi">Close</button>
+        <button class="btn" id="saveKpi">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Saved</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, query, where, onSnapshot, doc,
+      addDoc, setDoc, deleteDoc, serverTimestamp, enableIndexedDbPersistence
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBnwVJRc7d7QyHBWaJIg9sRjCUpB43QpTk",
+      authDomain: "mysafe-sales-dashboard.firebaseapp.com",
+      projectId: "mysafe-sales-dashboard",
+      storageBucket: "mysafe-sales-dashboard.firebasestorage.app",
+      messagingSenderId: "290094702278",
+      appId: "1:290094702278:web:834aceee14597d356501c7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    try { await enableIndexedDbPersistence(db); }
+    catch (e) { console.warn('Firestore persistence not available', e); }
+    console.log('✅ Firebase initialized');
+
+    // ====== Utilities & state ======
+    const STORE_KEY = 'mysafeSalesDashboardV91';
+    const mk = (d)=> `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const iday = (d)=> `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const clampInt = (v,min=0)=>{ v=parseInt(v,10); return isNaN(v)?min:Math.max(min,v); };
+    function isFuture(dayStr){ if(!dayStr) return false; const [y,m,d]=dayStr.split('-').map(Number); const a=new Date(y,m-1,d); const t=new Date(); const b=new Date(t.getFullYear(),t.getMonth(),t.getDate()); return a>b; }
+    const daysInMonth = (m)=>{ const [y,mm]=m.split('-').map(Number); return new Date(y,mm,0).getDate(); };
+
+    let state = {
+      entries: [],
+      settingsByMonth: {},
+      celebrated: {},
+      selectedMonth: mk(new Date()),
+      viewedDay: iday(new Date())
+    };
+    try{ const saved = localStorage.getItem(STORE_KEY); if(saved){ state = Object.assign(state, JSON.parse(saved)); } }catch(e){}
+    window.state = state;
+
+    (function ensureTodayOnLoad(){
+      const now = new Date();
+      const todayStr = iday(now);
+      if (state.viewedDay !== todayStr) { state.viewedDay = todayStr; state.selectedMonth = mk(now); persist(); }
+    })();
+
+    function persist(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+
+    // ====== UI refs ======
+    const R={
+      prevDay: document.getElementById('prevDay'), nextDay: document.getElementById('nextDay'), resetToday: document.getElementById('resetToday'),
+      dayPicker: document.getElementById('dayPicker'),
+      tNew: document.getElementById('tNew'), tRen: document.getElementById('tRen'), tCan: document.getElementById('tCan'), tNet: document.getElementById('tNet'),
+      mRen: document.getElementById('mRen'), mCan: document.getElementById('mCan'), mAmt: document.getElementById('mAmt'), mAmtTarget: document.getElementById('mAmtTarget'),
+      topBranch: document.getElementById('topBranch'), topBranchMeta: document.getElementById('topBranchMeta'), worstBranch: document.getElementById('worstBranch'), worstBranchMeta: document.getElementById('worstBranchMeta'),
+      popSize: document.getElementById('popSize'), popSizeMeta: document.getElementById('popSizeMeta'),
+      toast: document.getElementById('toast'),
+      entryModal: document.getElementById('entryModal'), openEntry: document.getElementById('openEntry'), closeEntry: document.getElementById('closeEntry'), saveEntry: document.getElementById('saveEntry'), enDate: document.getElementById('enDate'), enType: document.getElementById('enType'), enAmt: document.getElementById('enAmt'), enBranch: document.getElementById('enBranch'), enSize: document.getElementById('enSize'),
+      kpiModal: document.getElementById('kpiModal'), openKpi: document.getElementById('openKpi'), closeKpi: document.getElementById('closeKpi'), saveKpi: document.getElementById('saveKpi'), kpiMonthLbl: document.getElementById('kpiMonthLbl'),
+      kpiTarget: document.getElementById('kpiTarget'), kpiAmount: document.getElementById('kpiAmount'),
+      undoBtn: document.getElementById('undoBtn'),
+      authModal: document.getElementById('authModal'), authEmail: document.getElementById('authEmail'), authPass: document.getElementById('authPass'), authSubmit: document.getElementById('authSubmit'),
+      authStatus: document.getElementById('authStatus'), signOutBtn: document.getElementById('signOutBtn')
+    };
+
+    function toast(msg){ R.toast.textContent=msg; R.toast.classList.add('show'); setTimeout(()=>R.toast.classList.remove('show'),1300); }
+
+    // ====== Chart (donut) ======
+    let donut=null;
+    function ensureDonut(){ if(donut) return donut; donut = new Chart(document.getElementById('donut'),{ type:'doughnut', data:{datasets:[{data:[0,1],backgroundColor:['#16A34A','#DCE3EF'],borderColor:'rgba(0,0,0,.10)',borderWidth:6}]}, options:{responsive:true,plugins:{legend:{display:false},tooltip:{enabled:false}},cutout:'68%',animation:{duration:500}}}); return donut; }
+    function updateDonut(current,target){ const ch=ensureDonut(); const a=Math.max(0,Math.min(current,target)); const b=Math.max(0,target-a); ch.data.datasets[0].data=[a,b]; ch.update(); document.getElementById('donutLabel').textContent=`${current} / ${target}`; document.getElementById('achieveSub').textContent=`Achieved ${target?Math.min(100,Math.round((current/target)*100)):0}% of target`; const m=state.selectedMonth; if(current>=target && !state.celebrated[m]){ confetti({particleCount:140,spread:70,origin:{y:0.6}}); state.celebrated[m]=true; persist(); } }
+
+    // ====== Rendering ======
+    function monthEntries(month){ return state.entries.filter(e=> e.day.startsWith(month)); }
+    function dayEntries(day){ return state.entries.filter(e=> e.day === day); }
+    function summarize(list){ const s = { new:0, ren:0, can:0, amount:0 }; for(const e of list){ s[e.type]++; s.amount += e.amount||0; } return s; }
+
+    function render(){
+      state.selectedMonth = state.viewedDay.slice(0,7);
+      R.kpiMonthLbl.textContent = state.selectedMonth;
+
+      const today = new Date();
+      const isCurrentMonth = state.selectedMonth === mk(today);
+      const maxDay = isCurrentMonth ? iday(today) : `${state.selectedMonth}-${String(daysInMonth(state.selectedMonth)).padStart(2,'0')}`;
+      const minDay = `${state.selectedMonth}-01`;
+
+      if (!state.viewedDay.startsWith(state.selectedMonth)) {
+        state.viewedDay = minDay;
+      } else {
+        const d = Number(state.viewedDay.split('-')[2]);
+        const max = Number(maxDay.split('-')[2]);
+        if (d > max) state.viewedDay = maxDay;
+      }
+      R.dayPicker.min = minDay; R.dayPicker.max = maxDay; R.dayPicker.value = state.viewedDay;
+
+      const t = summarize(dayEntries(state.viewedDay));
+      R.tNew.textContent=t.new; R.tRen.textContent=t.ren; R.tCan.textContent=t.can; R.tNet.textContent=t.new - t.can;
+
+      const m = summarize(monthEntries(state.selectedMonth));
+      R.mRen.textContent=m.ren; R.mCan.textContent=m.can; R.mAmt.textContent=m.amount.toLocaleString();
+      const setting = state.settingsByMonth[state.selectedMonth] || {targetCount:48, targetAmount:0};
+      R.mAmtTarget.textContent=(setting.targetAmount||0).toLocaleString();
+
+      const cur = m.new - m.can, target = setting.targetCount || 48;
+      if (cur < target && state.celebrated[state.selectedMonth]) { delete state.celebrated[state.selectedMonth]; persist(); }
+      updateDonut(cur, target);
+
+      const byBranch = {};
+      for(const e of monthEntries(state.selectedMonth)){
+        if(!byBranch[e.branch]) byBranch[e.branch] = {new:0,can:0,amount:0};
+        if(e.type==='new') byBranch[e.branch].new++;
+        if(e.type==='can') byBranch[e.branch].can++;
+        byBranch[e.branch].amount += e.amount||0;
+      }
+      const branches = Object.entries(byBranch);
+      if(branches.length){
+        branches.sort((a,b)=> b[1].amount - a[1].amount || ((b[1].new - b[1].can) - (a[1].new - a[1].can)) || a[0].localeCompare(b[0]));
+        const [topName, top]=branches[0]; R.topBranch.textContent=topName; R.topBranchMeta.textContent=`AED ${top.amount.toLocaleString()} • Net ${top.new - top.can}`;
+        const cancellations = branches.filter(([_,v])=> v.can > 0);
+        if(cancellations.length){
+          const worst = cancellations.sort((a,b)=> b[1].can - a[1].can || a[0].localeCompare(b[0]))[0];
+          R.worstBranch.textContent = worst[0];
+          R.worstBranchMeta.textContent = `Cancels ${worst[1].can}`;
+        } else { R.worstBranch.textContent = '—'; R.worstBranchMeta.textContent = 'Cancels 0'; }
+      } else { R.topBranch.textContent='—'; R.topBranchMeta.textContent='AED 0 • Net 0'; R.worstBranch.textContent='—'; R.worstBranchMeta.textContent='Cancels 0'; }
+
+      const sizeOrder = ['170mm','120mm','70mm','45mm'];
+      const bySize = { '45mm': {count:0, amount:0}, '70mm': {count:0, amount:0}, '120mm': {count:0, amount:0}, '170mm': {count:0, amount:0} };
+      let totalSizedSales = 0;
+      for(const e of monthEntries(state.selectedMonth)){
+        if((e.type==='new' || e.type==='ren') && e.size && bySize[e.size]){ bySize[e.size].count++; bySize[e.size].amount += e.amount||0; totalSizedSales++; }
+      }
+      if(totalSizedSales>0){
+        const arr = Object.entries(bySize);
+        arr.sort((a,b)=> b[1].count - a[1].count || b[1].amount - a[1].amount || sizeOrder.indexOf(a[0]) - sizeOrder.indexOf(b[0]));
+        const [winner, stat] = arr[0];
+        R.popSize.textContent = winner;
+        const pct = Math.round((stat.count/totalSizedSales)*100);
+        R.popSizeMeta.textContent = `${stat.count} sales • ${pct}%`;
+      } else { R.popSize.textContent = '—'; R.popSizeMeta.textContent = '0 sales • 0%'; }
+
+      const dd = Number(state.viewedDay.split('-')[2]);
+      const dayMax = Number(maxDay.split('-')[2]);
+      R.prevDay.disabled = (dd <= 1);
+      R.nextDay.disabled = (dd >= dayMax);
+    }
+    window.render = render;
+
+    // ====== Day controls ======
+    R.dayPicker.addEventListener('change', ()=>{
+      if (!R.dayPicker.value) return;
+      const min = R.dayPicker.min, max = R.dayPicker.max, v = R.dayPicker.value;
+      state.viewedDay = v < min ? min : v > max ? max : v;
+      const oldMonth = state.selectedMonth;
+      state.selectedMonth = state.viewedDay.slice(0,7);
+      persist(); render();
+      if(oldMonth !== state.selectedMonth) listenForMonth(state.selectedMonth);
+    });
+    function shiftDay(delta){ const [y,m,d] = state.viewedDay.split('-').map(Number); let day = d + delta; const today = new Date(); const isCurrentMonth = state.selectedMonth === mk(today); const max = isCurrentMonth ? Number(iday(today).split('-')[2]) : daysInMonth(state.selectedMonth); if(day < 1 || day > max) return; state.viewedDay = `${state.selectedMonth}-${String(day).padStart(2,'0')}`; persist(); render(); }
+    R.prevDay.addEventListener('click', ()=> shiftDay(-1));
+    R.nextDay.addEventListener('click', ()=> shiftDay(1));
+    R.resetToday.addEventListener('click', ()=>{ state.selectedMonth = mk(new Date()); state.viewedDay = iday(new Date()); persist(); render(); listenForMonth(state.selectedMonth); });
+
+    // ====== Modals ======
+    function open(mod){ mod.classList.add('open'); document.body.classList.add('modal-open'); mod.setAttribute('aria-hidden','false'); }
+    function close(mod){ mod.classList.remove('open'); document.body.classList.remove('modal-open'); mod.setAttribute('aria-hidden','true'); }
+
+    document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape'){ if(R.entryModal.classList.contains('open')) close(R.entryModal); if(R.kpiModal.classList.contains('open')) close(R.kpiModal); }});
+
+    function syncAmountDisable(){ const type = R.enType.value; const disableAmt = (type === 'can'); const disableSize = (type === 'can' || type === 'other'); R.enAmt.disabled = disableAmt; if(disableAmt){ R.enAmt.value = ''; } R.enSize.disabled = disableSize; if(disableSize){ R.enSize.selectedIndex = 0; } }
+
+    document.getElementById('openEntry').addEventListener('click', ()=>{ open(R.entryModal); const __today = iday(new Date()); R.enDate.max = __today; R.enDate.value = (state.viewedDay > __today ? __today : state.viewedDay); R.enType.value='new'; R.enAmt.value=''; R.enBranch.selectedIndex=0; R.enSize.selectedIndex=1; R.enSize.disabled = false; syncAmountDisable(); setTimeout(()=> R.enDate.focus(), 0); });
+    document.getElementById('closeEntry').addEventListener('click', ()=> close(R.entryModal));
+    R.enType.addEventListener('change', syncAmountDisable);
+
+    document.getElementById('openKpi').addEventListener('click', ()=>{ const s = state.settingsByMonth[state.selectedMonth] || {targetCount:48, targetAmount:0}; R.kpiMonthLbl.textContent = state.selectedMonth; R.kpiTarget.value = s.targetCount || 48; R.kpiAmount.value = s.targetAmount || 0; open(R.kpiModal); setTimeout(()=> R.kpiTarget.focus(), 0); });
+    document.getElementById('closeKpi').addEventListener('click', ()=> close(R.kpiModal));
+
+    // ====== Firestore writes ======
+    R.saveEntry.addEventListener('click', async ()=>{
+      const entry = { ts: Date.now(), day: R.enDate.value || iday(new Date()), type: R.enType.value, amount: clampInt(R.enAmt.value), branch: R.enBranch.value, size: (R.enType.value==='can' || R.enType.value==='other') ? null : R.enSize.value };
+      if(!entry.day) return toast('Please set a date');
+      if(isFuture(entry.day)) return toast('Future dates are not allowed');
+      if((entry.type==='new' || entry.type==='ren') && !entry.size){ return toast('Please choose a box size'); }
+      try{
+        await addDoc(collection(db,'entries'), { ...entry, month: entry.day.slice(0,7), createdBy: auth.currentUser?.uid || 'anonymous', createdAt: serverTimestamp() });
+        close(R.entryModal); toast('Entry saved');
+      }catch(e){ console.error('addDoc failed', e); toast('Could not save — check console'); }
+    });
+
+    R.saveKpi.addEventListener('click', async ()=>{
+      const tc = clampInt(R.kpiTarget.value,1); const ta = clampInt(R.kpiAmount.value);
+      try{
+        await setDoc(doc(db,'months', state.selectedMonth), { targetCount: tc, targetAmount: ta, updatedAt: serverTimestamp() }, { merge:true });
+        close(R.kpiModal); toast('KPIs saved');
+      }catch(e){ console.error('setDoc failed', e); toast('Could not save KPIs — check console'); }
+    });
+
+    R.undoBtn.addEventListener('click', async ()=>{
+      if(!state.entries.length){ toast('Nothing to undo'); return; }
+      const last = [...state.entries].sort((a,b)=> (b.ts||0)-(a.ts||0))[0];
+      if(!last?.id){ toast('No id to undo'); return; }
+      try{ await deleteDoc(doc(db,'entries', last.id)); toast(`Undid ${last.type} • ${last.branch}`); } catch(e){ console.error('deleteDoc failed', e); toast('Could not undo — check console'); }
+    });
+
+    // ====== Live listeners (attach on auth) ======
+    let unsubEntries = null; let unsubMonth = null;
+    function detach(){ if(unsubEntries){unsubEntries();unsubEntries=null;} if(unsubMonth){unsubMonth();unsubMonth=null;} }
+
+    function listenForMonth(monthStr){
+      if(!auth.currentUser) return;
+      detach();
+      const qEntries = query(collection(db,'entries'), where('month','==', monthStr));
+      unsubEntries = onSnapshot(qEntries, snap=>{
+        const arr = []; snap.forEach(d=> arr.push({ id:d.id, ...d.data() })); state.entries = arr; window.state = state; render();
+      });
+      const dMonth = doc(db,'months', monthStr);
+      unsubMonth = onSnapshot(dMonth, ds=>{
+        const data = ds.data() || {}; state.settingsByMonth = { ...state.settingsByMonth, [monthStr]: { targetCount:Number(data.targetCount||48), targetAmount:Number(data.targetAmount||0) } }; render();
+      });
+    }
+
+    // ====== Auth UI ======
+    function setAuthUi(user){
+      if(user){
+        R.authStatus.textContent = `Signed in as ${user.email}`;
+        R.signOutBtn.style.display = 'inline-flex';
+        close(R.authModal);
+        listenForMonth(state.selectedMonth);
+      }else{
+        R.authStatus.textContent = 'Not signed in';
+        R.signOutBtn.style.display = 'none';
+        open(R.authModal);
+        detach();
+      }
+    }
+
+    onAuthStateChanged(auth, setAuthUi);
+
+    R.authSubmit.addEventListener('click', async ()=>{
+      const email = R.authEmail.value.trim(); const pass = R.authPass.value;
+      if(!email || !pass){ alert('Enter email and password'); return; }
+      try{ await signInWithEmailAndPassword(auth, email, pass); }catch(e){ alert('Login failed: '+ e.message); }
+    });
+    R.signOutBtn.addEventListener('click', ()=> signOut(auth));
+
+    // ====== Midnight auto-switch ======
+    let __lastDay = iday(new Date());
+    setInterval(()=>{ const d = iday(new Date()); if(d !== __lastDay){ __lastDay = d; state.viewedDay = d; state.selectedMonth = mk(new Date()); persist(); render(); listenForMonth(state.selectedMonth); } }, 60000);
+
+    // initial render
+    render();
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker
+          .register('./sw.js', { scope: './' })
+          .then(reg => console.log('SW registered:', reg.scope))
+          .catch(err => console.warn('SW registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>
